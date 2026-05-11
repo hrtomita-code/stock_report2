@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>朝の株式ブリーフィング</title>
+<style>
+  :root {
+    --bg: #f7f8fb;
+    --bg-elev: #ffffff;
+    --bg-soft: #eef1f6;
+    --fg: #1a1d24;
+    --fg-soft: #4a525e;
+    --fg-mute: #7c8593;
+    --border: #d9dee6;
+    --border-soft: #e6e9ef;
+    --accent: #2b6cff;
+    --pos: #138c4b;
+    --pos-bg: #e6f6ec;
+    --neg: #c9352e;
+    --neg-bg: #fbeae9;
+    --warn: #b66a00;
+    --warn-bg: #fdf2dd;
+    --shadow: 0 1px 2px rgba(0,0,0,0.04), 0 4px 12px rgba(0,0,0,0.04);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1218;
+      --bg-elev: #161b24;
+      --bg-soft: #1e2632;
+      --fg: #e8ecf3;
+      --fg-soft: #b5bcc8;
+      --fg-mute: #818996;
+      --border: #29313d;
+      --border-soft: #222a35;
+      --accent: #6fa0ff;
+      --pos: #4cd084;
+      --pos-bg: #143324;
+      --neg: #ff6b66;
+      --neg-bg: #3a1a18;
+      --warn: #ffb454;
+      --warn-bg: #3a2a10;
+      --shadow: 0 1px 2px rgba(0,0,0,0.4), 0 4px 14px rgba(0,0,0,0.35);
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg);
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Segoe UI", "Noto Sans JP", sans-serif;
+    line-height: 1.5; -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .container { max-width: 1280px; margin: 0 auto; padding: 20px 20px 60px; }
+
+  header.top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px; margin-bottom: 8px; }
+  header.top h1 { font-size: 22px; margin: 0; letter-spacing: 0.01em; }
+  header.top .stamp { color: var(--fg-mute); font-size: 12px; }
+
+  .disclaimer-top { font-size: 12px; color: var(--fg-soft); margin-bottom: 16px; }
+
+  .summary { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 16px; }
+  .summary .cell { background: var(--bg-elev); border: 1px solid var(--border-soft); border-radius: 10px; padding: 12px 14px; box-shadow: var(--shadow); }
+  .summary .label { font-size: 11px; color: var(--fg-mute); margin-bottom: 4px; letter-spacing: 0.02em; }
+  .summary .value { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .summary .value.pos { color: var(--pos); }
+  .summary .value.neg { color: var(--neg); }
+  @media (max-width: 900px) { .summary { grid-template-columns: repeat(2, 1fr); } }
+
+  details.logic { background: var(--bg-elev); border: 1px solid var(--border-soft); border-radius: 10px; padding: 8px 14px; margin-bottom: 16px; box-shadow: var(--shadow); }
+  details.logic summary { cursor: pointer; font-size: 13px; font-weight: 600; padding: 4px 0; user-select: none; }
+  details.logic[open] summary { margin-bottom: 8px; }
+  details.logic .rule { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: 13px; color: var(--fg-soft); padding: 4px 0; }
+  details.logic .rule .badge { white-space: nowrap; }
+
+  .controls { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; margin-bottom: 16px; align-items: center; }
+  .controls input[type="search"], .controls select { background: var(--bg-elev); color: var(--fg); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 12px; font-size: 14px; min-width: 0; }
+  .controls input[type="search"]::placeholder { color: var(--fg-mute); }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { background: var(--bg-elev); border: 1px solid var(--border); color: var(--fg-soft);
+    border-radius: 999px; padding: 5px 12px; font-size: 12px; cursor: pointer; user-select: none; transition: all 0.15s; }
+  .chip.active { color: white; border-color: transparent; }
+  .chip[data-cat="sell"].active   { background: var(--neg); }
+  .chip[data-cat="watch"].active  { background: var(--warn); }
+  .chip[data-cat="hold"].active   { background: var(--pos); }
+  @media (max-width: 700px) { .controls { grid-template-columns: 1fr; } }
+
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  @media (max-width: 1100px) { .grid { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 720px)  { .grid { grid-template-columns: 1fr; } }
+
+  .card { background: var(--bg-elev); border: 1px solid var(--border-soft); border-radius: 12px; padding: 16px; box-shadow: var(--shadow);
+    display: flex; flex-direction: column; gap: 10px; }
+  .card .head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .card .name { font-weight: 600; font-size: 16px; line-height: 1.3; }
+  .card .code { color: var(--fg-mute); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .cat-badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+  .cat-badge.sell  { background: var(--neg-bg);  color: var(--neg); }
+  .cat-badge.watch { background: var(--warn-bg); color: var(--warn); }
+  .cat-badge.hold  { background: var(--pos-bg);  color: var(--pos); }
+
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; font-size: 13px; }
+  .stats .k { color: var(--fg-mute); font-size: 11px; }
+  .stats .v { font-variant-numeric: tabular-nums; }
+  .stats .v .sub { color: var(--fg-mute); font-size: 11px; margin-left: 4px; }
+
+  .pl { display: flex; justify-content: space-between; align-items: baseline; padding: 8px 10px; border-radius: 8px; font-variant-numeric: tabular-nums; }
+  .pl.pos { background: var(--pos-bg); color: var(--pos); }
+  .pl.neg { background: var(--neg-bg); color: var(--neg); }
+  .pl .pl-yen { font-weight: 600; }
+  .pl .pl-pct { font-weight: 600; font-size: 16px; }
+
+  .section-title { font-size: 11px; color: var(--fg-mute); letter-spacing: 0.04em; text-transform: uppercase; margin: 4px 0 0; }
+  .news { display: flex; flex-direction: column; gap: 6px; }
+  .news .item { font-size: 13px; line-height: 1.4; }
+  .news .item .meta { color: var(--fg-mute); font-size: 11px; }
+
+  .watch-points { font-size: 13px; color: var(--fg-soft); margin: 0; padding-left: 18px; }
+  .watch-points li { margin: 2px 0; }
+
+  .price-src { font-size: 11px; color: var(--fg-mute); }
+  .missing { color: var(--warn); font-size: 12px; }
+
+  footer { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--border-soft); font-size: 12px; color: var(--fg-soft); }
+  footer p { margin: 6px 0; }
+  footer .strong { color: var(--fg); font-weight: 600; }
+
+  @media print {
+    :root { --bg: #fff; --bg-elev: #fff; --bg-soft: #fff; --fg: #000; --fg-soft: #333; --fg-mute: #666;
+      --border: #999; --border-soft: #bbb; --shadow: none; }
+    body { background: #fff; color: #000; }
+    .controls, .chips, details.logic summary { display: none !important; }
+    details.logic[open] { border: 1px solid #999; }
+    details.logic[open] summary { display: block !important; }
+    .grid { grid-template-columns: repeat(2, 1fr) !important; }
+    .card { break-inside: avoid; box-shadow: none; border: 1px solid #999; }
+    a { color: #000; text-decoration: underline; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header class="top">
+    <h1>朝の株式ブリーフィング</h1>
+    <span class="stamp" id="generated-stamp"></span>
+  </header>
+  <p class="disclaimer-top">
+    このページは保有株を毎朝確認するための<strong>判断補助ツール</strong>であり、投資推奨ではありません。
+    価格・ニュースは取得時点のスナップショットで、リアルタイムではありません。
+  </p>
+
+  <section class="summary" id="summary"></section>
+
+  <details class="logic">
+    <summary>カテゴリ判定ロジック（クリックで開閉）</summary>
+    <div class="rule">
+      <span class="badge"><span class="cat-badge sell">🔴 売却検討</span></span>
+      <span>含み益が <strong>+30%以上</strong>、または直近ニュースで重大なネガティブ要因（下方修正・不祥事・規制リスク等）が複数。</span>
+    </div>
+    <div class="rule">
+      <span class="badge"><span class="cat-badge watch">🟡 様子見</span></span>
+      <span>重要決算・イベント<strong>直前</strong>、業績ガイダンスが不透明、ニュースの方向感が分かれる。</span>
+    </div>
+    <div class="rule">
+      <span class="badge"><span class="cat-badge hold">🟢 継続保有</span></span>
+      <span>上記いずれにも該当しない、安定推移。</span>
+    </div>
+  </details>
+
+  <div class="controls">
+    <input type="search" id="search" placeholder="銘柄名 / コードで検索" />
+    <select id="sort">
+      <option value="pnlPctDesc">損益率（高→低）</option>
+      <option value="pnlPctAsc">損益率（低→高）</option>
+      <option value="valueDesc">評価額（高→低）</option>
+      <option value="valueAsc">評価額（低→高）</option>
+      <option value="codeAsc">銘柄コード昇順</option>
+    </select>
+    <div class="chips" id="chips">
+      <span class="chip active" data-cat="sell">🔴 売却検討</span>
+      <span class="chip active" data-cat="watch">🟡 様子見</span>
+      <span class="chip active" data-cat="hold">🟢 継続保有</span>
+    </div>
+  </div>
+
+  <main class="grid" id="grid"></main>
+
+  <footer>
+    <p class="strong">免責事項</p>
+    <p>本ダッシュボードはユーザー自身の保有株を朝に俯瞰するための補助ツールです。表示内容は投資判断の最終根拠とせず、必ず一次情報（証券会社・取引所・企業IR）でご確認ください。売買の最終判断と結果は利用者本人に帰属します。</p>
+    <p class="strong">データ鮮度について</p>
+    <p>株価・ニュースは <span id="fresh-stamp"></span> 時点で取得した情報を静的に埋め込んだものです。本ページを再読込してもデータは自動更新されません。次回更新時に再生成してください。</p>
+    <p class="strong">分割調整について</p>
+    <p>取得日以降に株式分割があった銘柄は、CSVの取得株数・取得単価を分割比率で調整し、「実効取得単価 × 調整後株数」で評価しています（評価額・損益は分割調整後の数値）。</p>
+  </footer>
+
+</div>
+
+<script>
+/* ============ data ============ */
+/* Generated: 2026-05-11 (Asia/Tokyo). Latest prices use 2026-05-08 closing
+   prices (Friday) — markets re-open 2026-05-11. */
+const GENERATED_AT = "2026-05-11 朝（Asia/Tokyo）";
+const PRICE_AS_OF  = "2026-05-08 終値";
+
+const HOLDINGS = [
+  {
+    code: "7203",
+    name: "トヨタ自動車",
+    sharesOrig: 100,
+    priceOrig: 2850,
+    acquiredOn: "2024-06-15",
+    splits: [],  // No stock splits since acquisition date.
+    price: 2913.0,
+    priceDate: "2026-05-08",
+    priceSource: {
+      label: "株探 / Yahoo!ファイナンス",
+      url: "https://finance.yahoo.co.jp/quote/7203.T"
+    },
+    news: [
+      {
+        title: "トヨタ、今期最終は22％減益、5円増配へ（FY2026決算速報）",
+        date: "2026-05-08",
+        outlet: "株探ニュース",
+        url: "https://kabutan.jp/news/?b=k202605080045"
+      },
+      {
+        title: "トヨタ、税引前19.7%減益。アナリスト予想を下回る（アイフィス株予報）",
+        date: "2026-05-08",
+        outlet: "Yahoo!ファイナンス",
+        url: "https://finance.yahoo.co.jp/news/detail/2bb880fbf31c0df0342d6c9972c7292e933b81bb"
+      },
+      {
+        title: "史上初の売上高50兆円超え、それでも減収… トヨタ衝撃決算と佐藤社長の覚悟",
+        date: "2026-05-08",
+        outlet: "ベストカーWeb",
+        url: "https://bestcarweb.jp/news/business/1514726"
+      }
+    ],
+    watchPoints: [
+      "FY2027ガイダンスが営業利益▲20.3%と弱め。関税影響1.38兆円のインパクトと織り込み度合いを観察。",
+      "増配（95→100円予想）は下支え。決算翌営業日（2026-05-11）の地合いと需給に注意。"
+    ],
+    category: "watch",
+    categoryReason: "FY2026減益・FY2027減益ガイダンスで方向感が不透明。決算直後の反応を見極めたい局面。"
+  },
+
+  {
+    code: "9984",
+    name: "ソフトバンクグループ",
+    sharesOrig: 50,
+    priceOrig: 8200,
+    acquiredOn: "2024-08-20",
+    splits: [
+      { on: "2024-10-01", ratio: 10, note: "1株→10株" },
+      { on: "2026-01-01", ratio: 4,  note: "1株→4株" }
+    ],
+    price: 6131.0,
+    priceDate: "2026-05-08",
+    priceSource: {
+      label: "Yahoo!ファイナンス / 日本経済新聞",
+      url: "https://finance.yahoo.co.jp/quote/9984.T"
+    },
+    news: [
+      {
+        title: "ソフトバンクG株価ストップ高、先物買い「上場来高値更新近い」の声",
+        date: "2026-05-07",
+        outlet: "日本経済新聞",
+        url: "https://www.nikkei.com/article/DGXZQOFL0731T0X00C26A5000000/"
+      },
+      {
+        title: "株式分割及び定款の一部変更、並びに配当予想の修正に関するお知らせ（1:4分割の正式発表）",
+        date: "2025-11-11",
+        outlet: "SoftBank Group 適時開示",
+        url: "https://group.softbank/media/Project/sbg/sbg/news/press/2025/20251111/pdf/20251111_ja.pdf"
+      },
+      {
+        title: "ソフトバンクG、オープンAI好発進で純利益5倍も株価は高値から4割安",
+        date: "2026-04",
+        outlet: "finasee",
+        url: "https://media.finasee.jp/articles/-/18174"
+      }
+    ],
+    watchPoints: [
+      "2026-05-13 にFY2026本決算を発表予定。OpenAI・Arm関連の評価益とSVF動向に注目。",
+      "1:10（2024-10-01）と1:4（2026-01-01）の分割で実効1株 = 旧1/40。値動き解釈時は注意。",
+      "短期で過熱気味との指摘あり（投資判断引下げ報道）。一部利益確定の検討余地。"
+    ],
+    category: "sell",
+    categoryReason: "実効取得単価ベースで含み益が+30%を大きく上回る。決算前で過熱感の指摘もあり、一部利益確定の検討余地あり。"
+  },
+
+  {
+    code: "6758",
+    name: "ソニーグループ",
+    sharesOrig: 30,
+    priceOrig: 13500,
+    acquiredOn: "2024-03-10",
+    splits: [
+      { on: "2024-10-01", ratio: 5, note: "1株→5株" }
+    ],
+    price: 3114.0,
+    priceDate: "2026-05-08",
+    priceSource: {
+      label: "LIMO / 株探",
+      url: "https://limo.media/articles/-/123721"
+    },
+    news: [
+      {
+        title: "ソニーグループ、2025年度通期決算 ゲーム事業は過去最高益、次世代プラットフォームへ投資拡大",
+        date: "2026-05-08",
+        outlet: "4Gamer.net",
+        url: "https://www.4gamer.net/games/990/G999027/20260508018/"
+      },
+      {
+        title: "《年初来安値更新》ソニーグループ、5月8日終値3,114円。決算発表を受け乱高下",
+        date: "2026-05-08",
+        outlet: "LIMO",
+        url: "https://limo.media/articles/-/123721"
+      },
+      {
+        title: "ソニーグループ低迷株価に反転期待、8日決算でメモリ不足解消が焦点（プレビュー）",
+        date: "2026-04-28",
+        outlet: "IG証券",
+        url: "https://www.ig.com/jp/news-and-trade-ideas/sonygroup-202601-03-earnings-report-preview-260428"
+      }
+    ],
+    watchPoints: [
+      "ゲーム事業は過去最高益、イメージセンサー堅調。決算直後で短期は乱高下しやすい。",
+      "2025-10-01のソニーフィナンシャル（8729）スピンオフ済み。コスト計算上は本ページでは未反映。"
+    ],
+    category: "hold",
+    categoryReason: "決算発表は終了、業績はゲーム・センサーともに堅調。含み益は+30%未満で安定推移。"
+  },
+
+  {
+    code: "8306",
+    name: "三菱UFJフィナンシャル・グループ",
+    sharesOrig: 200,
+    priceOrig: 1650,
+    acquiredOn: "2024-09-05",
+    splits: [],
+    price: 2806.5,
+    priceDate: "2026-05-08",
+    priceSource: {
+      label: "Yahoo!ファイナンス / 日経会社情報",
+      url: "https://finance.yahoo.co.jp/quote/8306.T"
+    },
+    news: [
+      {
+        title: "通期業績目標の修正および期末配当予想の修正について（上方修正・増配）",
+        date: "2025-11-14",
+        outlet: "MUFG 適時開示（PDF）",
+        url: "https://www.mufg.jp/dam/pressrelease/2025/pdf/news-20251114-001_ja.pdf"
+      },
+      {
+        title: "自己株式の取得状況および取得終了に関するお知らせ",
+        date: "2026-03-02",
+        outlet: "MUFG 適時開示（PDF）",
+        url: "https://www.mufg.jp/dam/pressrelease/2026/pdf/news-20260302-001_ja.pdf"
+      },
+      {
+        title: "三菱UFJフィナンシャル・グループ 株価・最新ニュース",
+        date: "2026-05-08",
+        outlet: "日本経済新聞",
+        url: "https://www.nikkei.com/nkd/company/?scode=8306"
+      }
+    ],
+    watchPoints: [
+      "2026-05-15 にFY2026本決算を発表予定。配当・自社株買いの方針アップデートに注目。",
+      "金利上昇・銀行株セクター動向と長期金利の推移を観察。"
+    ],
+    category: "sell",
+    categoryReason: "含み益が+30%を大幅に上回る水準。決算前にポジションの一部見直しを検討する余地あり。"
+  },
+
+  {
+    code: "9433",
+    name: "KDDI",
+    sharesOrig: 80,
+    priceOrig: 4800,
+    acquiredOn: "2024-07-22",
+    splits: [
+      { on: "2025-04-01", ratio: 2, note: "1株→2株" }
+    ],
+    price: 2528.5,
+    priceDate: "2026-05-08",
+    priceSource: {
+      label: "Yahoo!ファイナンス / みんかぶ",
+      url: "https://finance.yahoo.co.jp/quote/9433.T"
+    },
+    news: [
+      {
+        title: "KDDIの2026年度第1四半期決算：収益増加も利益減少、5G拡大が加速",
+        date: "2025-08",
+        outlet: "Investing.com",
+        url: "https://jp.investing.com/news/company-news/article-93CH-1302460"
+      },
+      {
+        title: "株式分割の実施および定款の一部変更、株主優待制度の一部変更に関するお知らせ（1:2分割）",
+        date: "2024-11-01",
+        outlet: "KDDI IR",
+        url: "https://news.kddi.com/kddi/corporate/ir-news/2024/11/01/7544.html"
+      },
+      {
+        title: "ローソンTOBを電撃発表のKDDI、「楽天ローミング収入」減少の穴を埋めた事業は？",
+        date: "2024",
+        outlet: "ダイヤモンド・オンライン",
+        url: "https://diamond.jp/articles/-/339157"
+      }
+    ],
+    watchPoints: [
+      "2026-05-12（翌営業日）にFY2026本決算を発表予定。通期見通しの修正幅に注目。",
+      "ローソン連結化の貢献度合いと、楽天ローミング収入減の補完進捗を観察。"
+    ],
+    category: "watch",
+    categoryReason: "決算翌日（2026-05-12）の発表直前。通期は下方修正済みで方向感が混在。判断は決算後に。"
+  }
+];
+
+/* ============ helpers ============ */
+function applySplits(stock) {
+  let factor = 1;
+  stock.splits.forEach(s => factor *= s.ratio);
+  const sharesAdj = stock.sharesOrig * factor;
+  const priceAdj  = stock.priceOrig / factor;
+  return { factor, sharesAdj, priceAdj };
+}
+function compute(stock) {
+  const adj = applySplits(stock);
+  const cost   = adj.sharesAdj * adj.priceAdj;   // = sharesOrig * priceOrig
+  const value  = adj.sharesAdj * stock.price;
+  const pnlYen = value - cost;
+  const pnlPct = (pnlYen / cost) * 100;
+  return { ...adj, cost, value, pnlYen, pnlPct };
+}
+function fmtYen(n)  { return Math.round(n).toLocaleString("ja-JP") + "円"; }
+function fmtNum(n)  { return Number(n).toLocaleString("ja-JP"); }
+function fmtPct(n)  { const sign = n >= 0 ? "+" : ""; return sign + n.toFixed(2) + "%"; }
+function fmtYenSigned(n) { const sign = n >= 0 ? "+" : "−"; return sign + Math.abs(Math.round(n)).toLocaleString("ja-JP") + "円"; }
+function catLabel(c) { return c === "sell" ? "🔴 売却検討" : c === "watch" ? "🟡 様子見" : "🟢 継続保有"; }
+function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+/* ============ state (URL hash) ============ */
+const STATE = { q: "", sort: "pnlPctDesc", cats: new Set(["sell","watch","hold"]) };
+
+function readHash() {
+  const h = location.hash.replace(/^#/, "");
+  if (!h) return;
+  const params = new URLSearchParams(h);
+  if (params.has("q"))    STATE.q = params.get("q");
+  if (params.has("sort")) STATE.sort = params.get("sort");
+  if (params.has("cats")) {
+    const cs = params.get("cats").split(",").filter(Boolean);
+    if (cs.length) STATE.cats = new Set(cs);
+  }
+}
+function writeHash() {
+  const params = new URLSearchParams();
+  if (STATE.q) params.set("q", STATE.q);
+  if (STATE.sort !== "pnlPctDesc") params.set("sort", STATE.sort);
+  const allCats = ["sell","watch","hold"];
+  if (STATE.cats.size !== allCats.length) {
+    params.set("cats", allCats.filter(c => STATE.cats.has(c)).join(","));
+  }
+  const s = params.toString();
+  history.replaceState(null, "", s ? "#" + s : location.pathname + location.search);
+}
+
+/* ============ render ============ */
+function renderSummary() {
+  let cost = 0, value = 0;
+  HOLDINGS.forEach(s => { const c = compute(s); cost += c.cost; value += c.value; });
+  const pnlYen = value - cost;
+  const pnlPct = (pnlYen / cost) * 100;
+  const cls = pnlYen >= 0 ? "pos" : "neg";
+  document.getElementById("summary").innerHTML = `
+    <div class="cell"><div class="label">評価額合計</div><div class="value">${fmtYen(value)}</div></div>
+    <div class="cell"><div class="label">取得額合計（調整後）</div><div class="value">${fmtYen(cost)}</div></div>
+    <div class="cell"><div class="label">損益合計</div><div class="value ${cls}">${fmtYenSigned(pnlYen)}</div></div>
+    <div class="cell"><div class="label">損益率</div><div class="value ${cls}">${fmtPct(pnlPct)}</div></div>
+    <div class="cell"><div class="label">価格基準</div><div class="value" style="font-size:14px;">${escapeHtml(PRICE_AS_OF)}</div></div>
+  `;
+  document.getElementById("generated-stamp").textContent = "生成: " + GENERATED_AT;
+  document.getElementById("fresh-stamp").textContent = GENERATED_AT + "（価格は " + PRICE_AS_OF + " 基準）";
+}
+
+function renderCards() {
+  const q = STATE.q.trim().toLowerCase();
+  const list = HOLDINGS
+    .filter(s => STATE.cats.has(s.category))
+    .filter(s => !q || s.name.toLowerCase().includes(q) || s.code.includes(q))
+    .map(s => ({ ...s, _c: compute(s) }));
+
+  list.sort((a, b) => {
+    switch (STATE.sort) {
+      case "pnlPctAsc":  return a._c.pnlPct - b._c.pnlPct;
+      case "valueDesc":  return b._c.value  - a._c.value;
+      case "valueAsc":   return a._c.value  - b._c.value;
+      case "codeAsc":    return a.code.localeCompare(b.code);
+      case "pnlPctDesc":
+      default:           return b._c.pnlPct - a._c.pnlPct;
+    }
+  });
+
+  const grid = document.getElementById("grid");
+  if (!list.length) {
+    grid.innerHTML = `<div style="grid-column:1/-1; padding:32px; text-align:center; color:var(--fg-mute);">該当する銘柄がありません。</div>`;
+    return;
+  }
+
+  grid.innerHTML = list.map(s => {
+    const c = s._c;
+    const plCls = c.pnlYen >= 0 ? "pos" : "neg";
+    const splitLine = s.splits.length
+      ? `分割: ${s.splits.map(x => `${x.on} ${x.note}`).join(" / ")}（実効倍率 ×${c.factor}）`
+      : `分割: 取得日以降なし`;
+    const origLine = s.splits.length
+      ? `<span class="sub">元: ${fmtNum(s.sharesOrig)}株 / ${fmtYen(s.priceOrig)}</span>`
+      : ``;
+
+    const newsHtml = s.news.map(n => `
+      <div class="item">
+        <a href="${escapeHtml(n.url)}" target="_blank" rel="noopener">${escapeHtml(n.title)}</a>
+        <div class="meta">${escapeHtml(n.date)} ・ ${escapeHtml(n.outlet)}</div>
+      </div>
+    `).join("");
+
+    const watchHtml = s.watchPoints.map(w => `<li>${escapeHtml(w)}</li>`).join("");
+
+    return `
+      <article class="card" data-code="${s.code}">
+        <div class="head">
+          <div>
+            <div class="name">${escapeHtml(s.name)}</div>
+            <div class="code">[${s.code}] 取得日 ${escapeHtml(s.acquiredOn)}</div>
+          </div>
+          <span class="cat-badge ${s.category}">${catLabel(s.category)}</span>
+        </div>
+
+        <div class="stats">
+          <div><div class="k">保有株数（調整後）</div><div class="v">${fmtNum(c.sharesAdj)}株 ${origLine}</div></div>
+          <div><div class="k">実効取得単価</div><div class="v">${fmtYen(c.priceAdj)} ${s.splits.length ? `<span class="sub">元: ${fmtYen(s.priceOrig)}</span>` : ``}</div></div>
+          <div><div class="k">現在価格</div><div class="v">${fmtYen(s.price)} <span class="sub">${escapeHtml(s.priceDate)}</span></div></div>
+          <div><div class="k">評価額</div><div class="v">${fmtYen(c.value)}</div></div>
+        </div>
+
+        <div class="pl ${plCls}">
+          <span class="pl-yen">${fmtYenSigned(c.pnlYen)}</span>
+          <span class="pl-pct">${fmtPct(c.pnlPct)}</span>
+        </div>
+
+        <div class="price-src">価格出典: <a href="${escapeHtml(s.priceSource.url)}" target="_blank" rel="noopener">${escapeHtml(s.priceSource.label)}</a> ・ ${escapeHtml(splitLine)}</div>
+
+        <p class="section-title">直近ニュース</p>
+        <div class="news">${newsHtml}</div>
+
+        <p class="section-title">観察ポイント</p>
+        <ul class="watch-points">${watchHtml}</ul>
+
+        <p class="section-title">判定理由</p>
+        <div style="font-size:12px; color:var(--fg-soft);">${escapeHtml(s.categoryReason)}</div>
+      </article>
+    `;
+  }).join("");
+}
+
+function renderChips() {
+  document.querySelectorAll("#chips .chip").forEach(el => {
+    const cat = el.dataset.cat;
+    el.classList.toggle("active", STATE.cats.has(cat));
+  });
+}
+
+/* ============ wire up ============ */
+function bind() {
+  const search = document.getElementById("search");
+  search.value = STATE.q;
+  search.addEventListener("input", e => { STATE.q = e.target.value; writeHash(); renderCards(); });
+
+  const sort = document.getElementById("sort");
+  sort.value = STATE.sort;
+  sort.addEventListener("change", e => { STATE.sort = e.target.value; writeHash(); renderCards(); });
+
+  document.querySelectorAll("#chips .chip").forEach(el => {
+    el.addEventListener("click", () => {
+      const cat = el.dataset.cat;
+      if (STATE.cats.has(cat)) STATE.cats.delete(cat); else STATE.cats.add(cat);
+      if (STATE.cats.size === 0) STATE.cats = new Set(["sell","watch","hold"]); // never empty
+      renderChips(); writeHash(); renderCards();
+    });
+  });
+
+  window.addEventListener("hashchange", () => {
+    readHash();
+    document.getElementById("search").value = STATE.q;
+    document.getElementById("sort").value   = STATE.sort;
+    renderChips(); renderCards();
+  });
+}
+
+readHash();
+renderSummary();
+renderChips();
+renderCards();
+bind();
+</script>
+</body>
+</html>
